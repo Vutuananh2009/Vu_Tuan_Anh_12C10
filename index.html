@@ -571,14 +571,36 @@ window.KY_MUSIC = ["nhac.mp3"];
 	if (targetTime) { tickCd(); setInterval(tickCd, 1000); }
 	/* Lưu bút & nút chia sẻ dự phòng */
 	var form = document.querySelector('[data-ky-form]');
+	var sheetWebhookUrl = 'https://script.google.com/macros/s/AKfycbxKhd0YSqd64mHLSuKL8tw5W863xKgcdNRBhYJ9tHPYFSiGU2AMGThVpKv_qYYG9AC9Fw/exec';
 	if (form && !form.dataset.bound) {
 		form.dataset.bound = '1';
 		form.addEventListener('submit', function (e) {
 			if (window.KY && window.KY.handledForm) return;
 			e.preventDefault();
 			var msg = form.querySelector('.ky-msg');
-			if (msg) msg.textContent = 'Cảm ơn lời chúc của bạn đã được ghi nhận!';
-			form.reset();
+			var fd = new FormData(form);
+			var payload = {
+				ten: (fd.get('ten') || '').toString().trim(),
+				loiChuc: (fd.get('loiChuc') || '').toString().trim(),
+				thamDu: fd.get('thamDu') === 'co' ? 'Sẽ đến dự' : 'Xin phép vắng mặt'
+			};
+			if (msg) msg.textContent = 'Đang gửi lời chúc...';
+			if (sheetWebhookUrl && sheetWebhookUrl.indexOf('http') === 0) {
+				fetch(sheetWebhookUrl, {
+					method: 'POST',
+					mode: 'no-cors',
+					headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+					body: JSON.stringify(payload)
+				}).then(function () {
+					if (msg) msg.textContent = 'Cảm ơn lời chúc của bạn đã được ghi nhận!';
+					form.reset();
+				}).catch(function () {
+					if (msg) msg.textContent = 'Gửi chưa thành công, bạn thử lại nhé!';
+				});
+			} else {
+				if (msg) msg.textContent = 'Cảm ơn lời chúc của bạn đã được ghi nhận!';
+				form.reset();
+			}
 		});
 	}
 	var shareBtn = document.querySelector('[data-share]');
