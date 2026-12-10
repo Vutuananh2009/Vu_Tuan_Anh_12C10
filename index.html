@@ -214,7 +214,8 @@ html.ky-js .rv.in,.ky-go .rv{opacity:1;transform:none}
 .foot small{display:block;margin-top:28px;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .foot small a{color:inherit;text-decoration:none}
 .foot .ghost{position:absolute;left:-20px;bottom:-30px;font:700 150px/1 'Playfair Display';color:rgba(255,255,255,.05)}
-.ky-music{position:fixed;right:18px;bottom:18px;z-index:90;width:44px;height:44px;border:0;border-radius:50%;background:var(--teal);color:var(--gold2);font-size:18px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(0,0,0,.6)}
+.ky-music{position:fixed;right:18px;bottom:18px;z-index:90;width:44px;height:44px;border:0;border-radius:50%;background:var(--teal);color:var(--gold2);font-size:18px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(0,0,0,.6);transition:transform .3s}
+.ky-music.playing{animation:spin 4s linear infinite}
 </style>
 </head>
 <body>
@@ -352,7 +353,7 @@ html.ky-js .rv.in,.ky-go .rv{opacity:1;transform:none}
 		<small class="ky-credit"><a href="https://kyyeutnt.vn/" target="_blank" rel="noopener">Tạo Thiệp Tại Kỷ Yếu TNT MEDIA</a></small>
 	</footer>
 </main>
-<script nonce="6xmbsnXMCwzMKZsUlqNxzg==">
+<script>
 window.KY_DATA = {
 	"hoTen": "Đặng Khánh Ly",
 	"tenGoi": "DKLy",
@@ -387,16 +388,16 @@ window.KY_DATA = {
 		"anh8.jpg",
 		"anh9.jpg"
 	],
-	"nhacNen": ""
+	"nhacNen": "nhac.mp3"
 };
 window.KY_EDIT = false;
 window.KY_HOST = { "mode": "view", "slug": "5bkgxfvayy", "turnstile": "" };
-window.KY_MUSIC = [];
+window.KY_MUSIC = ["nhac.mp3"];
 </script>
-<script nonce="6xmbsnXMCwzMKZsUlqNxzg==" src="host.js?v=2026111202"></script>
-<script nonce="6xmbsnXMCwzMKZsUlqNxzg==" src="ky.js?v=2026111202"></script>
-<script nonce="6xmbsnXMCwzMKZsUlqNxzg==" src="fx.js?v=2026111202"></script>
-<script nonce="6xmbsnXMCwzMKZsUlqNxzg==">
+<script src="host.js?v=2026111202"></script>
+<script src="ky.js?v=2026111202"></script>
+<script src="fx.js?v=2026111202"></script>
+<script>
 (function () {
 	var root = document.documentElement, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	root.classList.add('ky-js');
@@ -471,6 +472,43 @@ window.KY_MUSIC = [];
 		});
 	}
 	hydrateFallback();
+	/* Điều khiển nhạc nền ưu tiên, tránh xung đột với script ngoài */
+	var musicBtn = document.querySelector('[data-music]');
+	var bgSrc = (window.KY_DATA && window.KY_DATA.nhacNen) || (Array.isArray(window.KY_MUSIC) && window.KY_MUSIC[0]) || '';
+	var bgAudio = null;
+	if (bgSrc) {
+		bgAudio = document.createElement('audio');
+		bgAudio.id = 'kyBgAudio';
+		bgAudio.src = bgSrc;
+		bgAudio.loop = true;
+		bgAudio.preload = 'auto';
+		document.body.appendChild(bgAudio);
+	}
+	function syncMusicState() {
+		if (!musicBtn || !bgAudio) return;
+		musicBtn.classList.toggle('playing', !bgAudio.paused);
+	}
+	function playBgMusic() {
+		if (!bgAudio) return;
+		bgAudio.play().then(syncMusicState).catch(function () {});
+	}
+	function toggleBgMusic() {
+		if (!bgAudio) return;
+		if (bgAudio.paused) {
+			bgAudio.play().then(syncMusicState).catch(function () {});
+		} else {
+			bgAudio.pause();
+			syncMusicState();
+		}
+	}
+	if (musicBtn) {
+		musicBtn.addEventListener('click', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			e.stopImmediatePropagation();
+			toggleBgMusic();
+		}, true);
+	}
 	/* Năm tốt nghiệp lấy từ niên khoá */
 	function yr() {
 		var nk = (window.KY && window.KY.data && window.KY.data.nienKhoa) || (window.KY_DATA && window.KY_DATA.nienKhoa) || '';
@@ -488,6 +526,7 @@ window.KY_MUSIC = [];
 	if (intro && !intro.dataset.bound) {
 		intro.dataset.bound = '1';
 		intro.addEventListener('click', function () {
+			playBgMusic();
 			document.dispatchEvent(new CustomEvent('ky:open'));
 			setTimeout(go, 350);
 		});
