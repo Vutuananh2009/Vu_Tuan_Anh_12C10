@@ -216,6 +216,15 @@ html.ky-js .rv.in,.ky-go .rv{opacity:1;transform:none}
 .foot .ghost{position:absolute;left:-20px;bottom:-30px;font:700 150px/1 'Playfair Display';color:rgba(255,255,255,.05)}
 .ky-music{position:fixed;right:18px;bottom:18px;z-index:90;width:44px;height:44px;border:0;border-radius:50%;background:var(--teal);color:var(--gold2);font-size:18px;cursor:pointer;box-shadow:0 8px 18px -8px rgba(0,0,0,.6);transition:transform .3s}
 .ky-music.playing{animation:spin 4s linear infinite}
+
+.map-modal{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(13,22,48,.62);backdrop-filter:blur(3px)}
+.map-modal.open{display:flex}
+.map-box{position:relative;width:min(100%,440px);background:var(--paper);color:var(--ink);border-radius:18px;padding:20px 18px 18px;box-shadow:0 24px 50px rgba(0,0,0,.35);border:1px solid rgba(200,169,106,.45)}
+.map-box h4{margin:0 28px 4px 0;font:700 18px/1.3 'Playfair Display',serif;color:var(--teal)}
+.map-box p{margin:0 0 12px;font-size:13px;color:var(--mute)}
+.map-box iframe{width:100%;height:230px;border:0;border-radius:12px;background:#e5e7eb}
+.map-close{position:absolute;right:12px;top:12px;width:32px;height:32px;border:0;border-radius:50%;background:rgba(27,42,74,.1);color:var(--teal);font-size:18px;line-height:1;cursor:pointer}
+.map-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px}
 </style>
 </head>
 <body>
@@ -274,7 +283,7 @@ html.ky-js .rv.in,.ky-go .rv{opacity:1;transform:none}
 		<p class="ev" data-k="suKien.ten"></p>
 		<p class="when"><span data-date="gio"></span>, <span data-date="thu"></span></p>
 		<div class="drow"><span>Tháng <span data-date="thang"></span></span><b data-date="ngay"></b><span>Năm <span data-date="nam"></span></span></div>
-		<p class="am" data-date="am"></p>
+		<p class="am" data-date="am">Nhằm ngày 3 tháng 12 năm Bính Ngọ (âm lịch)</p>
 		<div class="at">Tại địa điểm<h3 data-k="suKien.diaDiem"></h3><span data-k="suKien.diaChi"></span></div>
 		<div class="btns">
 			<a class="btn" data-k-href="suKien.banDo" target="_blank" rel="noopener">⌖ Xem chỉ đường</a>
@@ -353,6 +362,19 @@ html.ky-js .rv.in,.ky-go .rv{opacity:1;transform:none}
 		<small class="ky-credit"><a href="https://kyyeutnt.vn/" target="_blank" rel="noopener">Tạo Thiệp Tại Kỷ Yếu TNT MEDIA</a></small>
 	</footer>
 </main>
+
+<div class="map-modal" id="kyMapModal" role="dialog" aria-modal="true" aria-labelledby="kyMapTitle">
+	<div class="map-box">
+		<button class="map-close" type="button" data-map-close aria-label="Đóng bản đồ">×</button>
+		<h4 id="kyMapTitle">Chỉ đường tới địa điểm</h4>
+		<p id="kyMapSub"></p>
+		<iframe id="kyMapFrame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+		<div class="map-actions">
+			<a class="btn" id="kyMapExt" href="#" target="_blank" rel="noopener">Mở Google Maps</a>
+		</div>
+	</div>
+</div>
+
 <script>
 window.KY_DATA = {
 	"hoTen": "Đặng Khánh Ly",
@@ -366,7 +388,7 @@ window.KY_DATA = {
 		"ngayGio": "2027-01-10T09:00",
 		"diaDiem": "Sân trường",
 		"diaChi": "Nơi thấy bóng dáng Ly Đặng",
-		"banDo": ""
+		"banDo": "https://maps.app.goo.gl/n8y8sF1gwc8DLFDw6"
 	},
 	"lichTrinh": [
 		{ "gio": "06:30", "viec": "Trang điểm & thay trang phục" },
@@ -424,8 +446,11 @@ window.KY_MUSIC = ["nhac.mp3"];
 			var path = el.getAttribute('data-k-href').split('.');
 			var val = d;
 			for (var i = 0; i < path.length; i++) val = val && val[path[i]];
-			if (typeof val === 'string' && val) el.setAttribute('href', val);
-			else el.style.display = 'none';
+			var sk = d.suKien || {};
+			var queryText = [sk.diaDiem, sk.diaChi, d.truong].filter(Boolean).join(', ') || 'THPT Chuyên Lê Quý Đôn';
+			var gmapUrl = (typeof val === 'string' && val.trim()) ? val.trim() : ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(queryText));
+			el.setAttribute('href', gmapUrl);
+			el.style.display = '';
 		});
 		var evDate = d.suKien && d.suKien.ngayGio ? new Date(d.suKien.ngayGio) : null;
 		if (evDate && !isNaN(evDate.getTime())) {
@@ -569,6 +594,80 @@ window.KY_MUSIC = ["nhac.mp3"];
 		sEl.textContent = pad((diff % 60000) / 1000);
 	}
 	if (targetTime) { tickCd(); setInterval(tickCd, 1000); }
+	/* Phần chỉ đường: mở khung bản đồ / Google Maps khi bấm XEM CHỈ ĐƯỜNG */
+	var mapModal = document.getElementById('kyMapModal');
+	var mapFrame = document.getElementById('kyMapFrame');
+	var mapTitle = document.getElementById('kyMapTitle');
+	var mapSub = document.getElementById('kyMapSub');
+	var mapExt = document.getElementById('kyMapExt');
+	var mapBtns = [].slice.call(document.querySelectorAll('[data-k-href="suKien.banDo"], [data-map]'));
+	function getMapQuery() {
+		var d = (window.KY && window.KY.data) || window.KY_DATA || {};
+		var sk = d.suKien || {};
+		return [sk.diaDiem, sk.diaChi, d.truong].filter(Boolean).join(', ') || 'THPT Chuyên Lê Quý Đôn';
+	}
+	function openMapModal() {
+		var d = (window.KY && window.KY.data) || window.KY_DATA || {};
+		var sk = d.suKien || {};
+		var q = getMapQuery();
+		var customLink = (sk.banDo && String(sk.banDo).trim()) || '';
+		var extUrl = customLink || 'https://maps.app.goo.gl/n8y8sF1gwc8DLFDw6' || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q));
+		var embedUrl = 'https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&output=embed';
+		if (mapTitle) mapTitle.textContent = sk.diaDiem || 'Chỉ đường tới địa điểm';
+		if (mapSub) mapSub.textContent = sk.diaChi || q;
+		if (mapExt) mapExt.setAttribute('href', extUrl);
+		if (mapFrame) mapFrame.setAttribute('src', embedUrl);
+		if (mapModal) mapModal.classList.add('open');
+	}
+	function closeMapModal() {
+		if (mapModal) mapModal.classList.remove('open');
+		if (mapFrame) mapFrame.setAttribute('src', '');
+	}
+	mapBtns.forEach(function (btn) {
+		btn.style.display = '';
+		if (!btn.dataset.mapBound) {
+			btn.dataset.mapBound = '1';
+			btn.addEventListener('click', function (e) {
+				e.preventDefault();
+				openMapModal();
+			}, true);
+		}
+	});
+	var mapCloseBtn = document.querySelector('[data-map-close]');
+	if (mapCloseBtn) mapCloseBtn.addEventListener('click', closeMapModal);
+	if (mapModal) {
+		mapModal.addEventListener('click', function (e) {
+			if (e.target === mapModal) closeMapModal();
+		});
+	}
+
+	/* Mở Google Calendar để lưu sự kiện từ 09:00 đến 13:00 ngày 10/01/2027 (múi giờ +07:00) */
+	var calBtn = document.querySelector('[data-cal]');
+	if (calBtn && !calBtn.dataset.bound) {
+		calBtn.dataset.bound = '1';
+		calBtn.setAttribute('target', '_blank');
+		calBtn.setAttribute('rel', 'noopener');
+		calBtn.addEventListener('click', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			var d = (window.KY && window.KY.data) || window.KY_DATA || {};
+			var sk = d.suKien || {};
+			/* 09:00 +07:00 = 02:00 UTC; 13:00 +07:00 = 06:00 UTC ngày 10/01/2027 */
+			var startUtc = '20270110T020000Z';
+			var endUtc = '20270110T060000Z';
+			var titleText = sk.ten || 'Buổi chụp ảnh kỷ yếu';
+			if (d.hoTen) titleText += ' - ' + d.hoTen + (d.lop ? ' (' + d.lop + ')' : '');
+			var locText = [sk.diaDiem, sk.diaChi, d.truong].filter(Boolean).join(' - ');
+			var descText = [d.truong ? ('Trường: ' + d.truong) : '', 'Thời gian: 09:00 - 13:00, Chủ nhật 10/01/2027', d.loiMoi || ''].filter(Boolean).join('\n');
+			var gcalUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+				'&text=' + encodeURIComponent(titleText) +
+				'&dates=' + startUtc + '/' + endUtc +
+				'&ctz=Asia/Ho_Chi_Minh' +
+				'&location=' + encodeURIComponent(locText) +
+				'&details=' + encodeURIComponent(descText);
+			window.open(gcalUrl, '_blank', 'noopener');
+		}, true);
+	}
 	/* Lưu bút & nút chia sẻ dự phòng */
 	var form = document.querySelector('[data-ky-form]');
 	var sheetWebhookUrl = 'https://script.google.com/macros/s/AKfycbxKhd0YSqd64mHLSuKL8tw5W863xKgcdNRBhYJ9tHPYFSiGU2AMGThVpKv_qYYG9AC9Fw/exec';
